@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a3c6e">
+<title>My Agents</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#eef2f7;color:#1c2b3a;padding-bottom:90px}
+  header{background:linear-gradient(135deg,#1a3c6e,#2a5ca0);color:#fff;padding:16px;position:sticky;top:0;z-index:10;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+  header h1{font-size:20px;display:flex;align-items:center;gap:8px}
+  .searchbox{margin-top:12px;position:relative}
+  .searchbox input{width:100%;padding:14px 14px 14px 44px;font-size:16px;border:none;border-radius:12px;outline:none}
+  .searchbox::before{content:"🔍";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:16px}
+  .statusbar{font-size:12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center}
+  .sync{cursor:pointer;background:rgba(255,255,255,.2);padding:4px 10px;border-radius:12px}
+  .chips{padding:12px 12px 0;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:#fff;border:1px solid #cdd8e6;color:#1a3c6e;padding:7px 13px;border-radius:20px;font-size:13px;cursor:pointer;white-space:nowrap}
+  .chip.active{background:#1a3c6e;color:#fff;border-color:#1a3c6e}
+  .list{padding:12px}
+  .country-group{margin-bottom:18px}
+  .country-header{font-size:15px;font-weight:700;color:#1a3c6e;padding:6px 4px;border-bottom:2px solid #1a3c6e;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  .country-header .flag{font-size:18px;margin-right:6px}
+  .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.08);position:relative}
+  .card.fav{border-left:4px solid #f5a623}
+  .card .name{font-size:16px;font-weight:700}
+  .card .meta{font-size:13px;color:#5a6b7d;margin-top:5px;line-height:1.5}
+  .badge{display:inline-block;background:#e6eefa;color:#1a3c6e;padding:2px 8px;border-radius:6px;font-size:11px;margin-right:5px;margin-top:4px}
+  .card-actions{position:absolute;top:10px;right:10px;display:flex;gap:6px}
+  .icon-btn{background:none;border:none;font-size:18px;cursor:pointer;padding:4px}
+  .contact-link{color:#1a73e8;text-decoration:none;word-break:break-all}
+  .empty{text-align:center;padding:50px 20px;color:#8094a8}
+  .empty span{font-size:48px;display:block;margin-bottom:10px}
+  .fab{position:fixed;bottom:20px;right:20px;width:60px;height:60px;background:linear-gradient(135deg,#f5a623,#e8890b);color:#fff;border:none;border-radius:50%;font-size:32px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3);z-index:20;display:flex;align-items:center;justify-content:center}
+  .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:30;align-items:flex-end}
+  .modal-bg.show{display:flex}
+  .modal{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:20px;max-height:90vh;overflow-y:auto}
+  .modal h2{font-size:18px;margin-bottom:16px;color:#1a3c6e}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:5px;color:#5a6b7d}
+  .field input{width:100%;padding:12px;font-size:15px;border:1px solid #cdd8e6;border-radius:10px;outline:none}
+  .btn-row{display:flex;gap:10px;margin-top:8px}
+  .btn{flex:1;padding:14px;font-size:15px;font-weight:700;border:none;border-radius:10px;cursor:pointer}
+  .btn-save{background:#1a3c6e;color:#fff}.btn-cancel{background:#e6eefa;color:#1a3c6e}
+  .btn-del{background:#fde8e8;color:#c0392b;margin-top:6px;width:100%;padding:12px;border:none;border-radius:10px;font-weight:700;cursor:pointer}
+  .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1c2b3a;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:50;opacity:0;transition:.3s}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>📒 My Agents Directory</h1>
+  <div class="searchbox"><input id="search" type="text" placeholder="Type a country e.g. India, USA..."></div>
+  <div class="statusbar">
+    <span id="count"></span>
+    <span class="sync" onclick="syncFromCloud()">🔄 <span id="syncStatus">Sync</span></span>
+  </div>
+</header>
+<div class="chips" id="chips"></div>
+<div class="list" id="list"></div>
+<button class="fab" onclick="openModal()">+</button>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2 id="modalTitle">Add New Agent</h2>
+    <div class="field"><label>Origin Country *</label><input id="f_country" list="countryList" placeholder="e.g. India"><datalist id="countryList"></datalist></div>
+    <div class="field"><label>Agent / Supplier Name *</label><input id="f_name" placeholder="e.g. Vibha (continentalgroup)"></div>
+    <div class="field"><label>Mode / Service</label><input id="f_mode" placeholder="e.g. Air Freight, Sea/LCL/FCL"></div>
+    <div class="field"><label>No. of Shipments Seen</label><input id="f_ship" type="number" placeholder="0"></div>
+    <div class="field"><label>Contact / Email / Phone</label><input id="f_contact" placeholder="name@email.com"></div>
+    <div class="field"><label>Notes</label><input id="f_notes" placeholder="Any extra info"></div>
+    <div class="btn-row"><button class="btn btn-cancel" onclick="closeModal()">Cancel</button><button class="btn btn-save" onclick="saveAgent()">Save</button></div>
+    <button class="btn-del" id="delBtn" style="display:none" onclick="deleteAgent()">🗑 Delete this agent</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== PASTE YOUR GOOGLE WEB APP URL BELOW ==========
+const CLOUD_URL = "https://script.google.com/macros/s/AKfycbzOjOgmljR8EKOarDzMnxKxeHxM3WNy7HnwYlg1vyIK9X76a4Q2r2Xw-8yoFn6i0371mw/exec";
+// =========================================================
+
+const FLAGS={"Austria":"🇦🇹","Canada":"🇨🇦","China":"🇨🇳","Finland":"🇫🇮","France":"🇫🇷","Germany":"🇩🇪","India":"🇮🇳","Italy":"🇮🇹","Netherlands":"🇳🇱","Portugal":"🇵🇹","Saudi Arabia":"🇸🇦","South Africa":"🇿🇦","Taiwan":"🇹🇼","Turkey":"🇹🇷","UAE":"🇦🇪","USA":"🇺🇸","United Kingdom":"🇬🇧"};
+const flag=c=>FLAGS[c]||"🌍";
+
+const DEFAULT_AGENTS=[
+{country:"Austria",name:"Logsped Speditions GmbH.",mode:"Air Freight",ship:"0"},
+{country:"Austria",name:"Quick cargo",mode:"Air Freight",ship:"1"},
+{country:"Canada",name:"Mantoria",mode:"",ship:"2"},
+{country:"Canada",name:"Cargo Dynamic/canada",mode:"",ship:"1"},
+{country:"China",name:"Johnlon China",mode:"Air Freight",ship:"2"},
+{country:"China",name:"Aimee (CTS)",mode:"Air Freight",ship:"1"},
+{country:"China",name:"HM Shipping",mode:"",ship:"1"},
+{country:"China",name:"ISCM",mode:"",ship:"1"},
+{country:"Finland",name:"ATC",mode:"",ship:"1"},
+{country:"France",name:"TRANS BUSINESS INTERNATIONAL",mode:"",ship:"2"},
+{country:"France",name:"Abdoul",mode:"",ship:"1"},
+{country:"Germany",name:"Kerry Logistics",mode:"AIR Freight",ship:"3"},
+{country:"Germany",name:"Qualified",mode:"",ship:"2"},
+{country:"Germany",name:"Iglu cargo",mode:"AIR Freight",ship:"",fav:true},
+{country:"Germany",name:"Jonathan (kerry Logistics)",mode:"Air Freight",ship:"1"},
+{country:"India",name:"Vibha (continentalgroup)",mode:"Air Freight",ship:"4"},
+{country:"India",name:"Adil (Saad Friend)",mode:"",ship:"1"},
+{country:"India",name:"Atlas cargo india",mode:"",ship:"1"},
+{country:"India",name:"Bhatia",mode:"from SN GL",ship:"1"},
+{country:"India",name:"Rakhi",mode:"Sea/LCL/FCL",ship:"1"},
+{country:"Italy",name:"TUVIAITALIA / Fabio",mode:"Air Freight",ship:"1"},
+{country:"Netherlands",name:"Daxel (Italy)",mode:"Air Freight",ship:"1"},
+{country:"Portugal",name:"Transitex / Maria",mode:"",ship:"1"},
+{country:"Saudi Arabia",name:"Ali",mode:"",ship:"1"},
+{country:"South Africa",name:"Groupair SA",mode:"Air Freight, Sea/LCL/FCL",ship:"4"},
+{country:"Taiwan",name:"Taiwan company",mode:"Sea/LCL/FCL",ship:"1"},
+{country:"Turkey",name:"Manu Port Turkey",mode:"Sea/LCL/FCL",ship:"1"},
+{country:"Turkey",name:"Manuport TK",mode:"",ship:"1"},
+{country:"Turkey",name:"Noora/turkey",mode:"",ship:"1"},
+{country:"UAE",name:"GCL (Djibouti)",mode:"",ship:"1"},
+{country:"USA",name:"Shipco",mode:"Air Freight",ship:"41"},
+{country:"USA",name:"VPC",mode:"AIR Freight",ship:"12"},
+{country:"USA",name:"Allie(Victoria Project)",mode:"Air Freight",ship:"11"},
+{country:"USA",name:"Argents USA",mode:"Air Freight",ship:"2"},
+{country:"USA",name:"Logistics plus",mode:"",ship:"2"},
+{country:"USA",name:"Slade/ USA",mode:"Sea/LCL/FCL",ship:"1"},
+{country:"USA",name:"Rosanna/Mifs",mode:"",ship:"1"},
+{country:"USA",name:"Sergio",mode:"Air Freight",ship:"1"},
+{country:"USA",name:"ECU",mode:"Air Freight",ship:"4",contact:"ParthaSharma@ecuworldwide.com"},
+{country:"United Kingdom",name:"Black smith",mode:"Sea/LCL/FCL",ship:"4"},
+{country:"United Kingdom",name:"Alliance",mode:"",ship:"1"},
+{country:"United Kingdom",name:"Alliance /Virginia",mode:"Air Freight",ship:"1"},
+{country:"United Kingdom",name:"Kerry UK",mode:"",ship:"1"},
+{country:"Netherlands",name:"NL (agent)",mode:"Air Freight",ship:"1"},
+{country:"USA",name:"UA",mode:"Air Freight",ship:"1"}
+];
+
+const KEY="myAgentsData_v2";
+let agents=[], editIndex=-1;
+
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2000);}
+
+function load(){
+  const saved=localStorage.getItem(KEY);
+  if(saved){agents=JSON.parse(saved);}
+  else{agents=DEFAULT_AGENTS.map(a=>({...a}));saveLocal();}
+}
+function saveLocal(){localStorage.setItem(KEY,JSON.stringify(agents));}
+
+// ---- Cloud functions ----
+async function syncFromCloud(){
+  if(!CLOUD_URL.includes("script.google")){toast("⚠️ Cloud URL not set yet");return;}
+  document.getElementById('syncStatus').textContent="Loading...";
+  try{
+    const res=await fetch(CLOUD_URL);
+    const data=await res.json();
+    if(Array.isArray(data)&&data.length){
+      agents=data.map(a=>({country:a.country,name:a.name,mode:a.mode,ship:String(a.ship||""),contact:a.contact,notes:a.notes,fav:a.fav}));
+      saveLocal();renderChips();render(document.getElementById('search').value);
+      toast("✅ Synced from cloud");
+    }
+    document.getElementById('syncStatus').textContent="Synced";
+  }catch(err){document.getElementById('syncStatus').textContent="Offline";toast("⚠️ Offline - using local data");}
+}
+async function saveToCloud(){
+  if(!CLOUD_URL.includes("script.google"))return;
+  document.getElementById('syncStatus').textContent="Saving...";
+  try{
+    await fetch(CLOUD_URL,{method:"POST",body:JSON.stringify(agents)});
+    document.getElementById('syncStatus').textContent="Saved";toast("☁️ Saved to Google Sheet");
+  }catch(err){document.getElementById('syncStatus').textContent="Local only";toast("⚠️ Saved locally (will sync when online)");}
+}
+function saveAll(){saveLocal();saveToCloud();}
+
+function render(filter=""){
+  const list=document.getElementById('list');const f=filter.trim().toLowerCase();
+  let data=agents.map((a,i)=>({...a,_i:i}));
+  if(f)data=data.filter(a=>(a.country||"").toLowerCase().includes(f)||(a.name||"").toLowerCase().includes(f)||(a.mode||"").toLowerCase().includes(f));
+  document.getElementById('count').textContent=data.length+" agents · "+new Set(agents.map(a=>a.country)).size+" countries";
+  if(!data.length){list.innerHTML='<div class="empty"><span>🔍</span>No agents found.<br>Tap + to add one.</div>';return;}
+  const groups={};data.forEach(a=>{(groups[a.country]=groups[a.country]||[]).push(a);});
+  let html="";Object.keys(groups).sort().forEach(c=>{
+    const items=groups[c].sort((x,y)=>(parseInt(y.ship)||0)-(parseInt(x.ship)||0));
+    html+=`<div class="country-group"><div class="country-header"><span><span class="flag">${flag(c)}</span>${c}</span><span style="font-weight:400;font-size:12px;color:#5a6b7d">${items.length}</span></div>`;
+    items.forEach(a=>{
+      const contact=a.contact?`<div class="meta">📧 <a class="contact-link" href="${String(a.contact).includes('@')?'mailto:':'tel:'}${a.contact}">${a.contact}</a></div>`:"";
+      const notes=a.notes?`<div class="meta">📝 ${a.notes}</div>`:"";
+      html+=`<div class="card ${a.fav?'fav':''}"><div class="card-actions"><button class="icon-btn" onclick="toggleFav(${a._i})">${a.fav?'⭐':'☆'}</button><button class="icon-btn" onclick="openModal(${a._i})">✏️</button></div><div class="name">${a.name}</div><div class="meta">${a.mode?`<span class="badge">${a.mode}</span>`:''}${a.ship!==""&&a.ship!=null?`<span class="badge">📦 ${a.ship} shipments</span>`:''}</div>${contact}${notes}</div>`;
+    });html+=`</div>`;
+  });list.innerHTML=html;
+}
+function renderChips(){
+  const chips=document.getElementById('chips');const countries=[...new Set(agents.map(a=>a.country))].sort();
+  let html=`<div class="chip active" onclick="setFilter('')">All</div>`;
+  countries.forEach(c=>html+=`<div class="chip" onclick="setFilter('${c.replace(/'/g,"\\'")}')">${flag(c)} ${c}</div>`);
+  chips.innerHTML=html;
+}
+function setFilter(c){document.getElementById('search').value=c;render(c);}
+function toggleFav(i){agents[i].fav=!agents[i].fav;saveAll();render(document.getElementById('search').value);}
+function openModal(i=-1){
+  editIndex=i;document.getElementById('modalTitle').textContent=i>=0?"Edit Agent":"Add New Agent";
+  document.getElementById('delBtn').style.display=i>=0?"block":"none";
+  const a=i>=0?agents[i]:{country:"",name:"",mode:"",ship:"",contact:"",notes:""};
+  f_country.value=a.country||"";f_name.value=a.name||"";f_mode.value=a.mode||"";f_ship.value=a.ship||"";f_contact.value=a.contact||"";f_notes.value=a.notes||"";
+  document.getElementById('countryList').innerHTML=[...new Set([...agents.map(x=>x.country),...Object.keys(FLAGS)])].sort().map(c=>`<option value="${c}">`).join('');
+  document.getElementById('modalBg').classList.add('show');
+}
+function closeModal(){document.getElementById('modalBg').classList.remove('show');}
+function saveAgent(){
+  const country=f_country.value.trim(),name=f_name.value.trim();
+  if(!country||!name){alert("Please enter Country and Agent name.");return;}
+  const obj={country,name,mode:f_mode.value.trim(),ship:f_ship.value.trim(),contact:f_contact.value.trim(),notes:f_notes.value.trim(),fav:editIndex>=0?agents[editIndex].fav:false};
+  if(editIndex>=0)agents[editIndex]=obj;else agents.push(obj);
+  saveAll();renderChips();render(document.getElementById('search').value);closeModal();
+}
+function deleteAgent(){if(editIndex>=0&&confirm("Delete this agent?")){agents.splice(editIndex,1);saveAll();renderChips();render(document.getElementById('search').value);closeModal();}}
+
+document.getElementById('search').addEventListener('input',e=>render(e.target.value));
+document.getElementById('modalBg').addEventListener('click',e=>{if(e.target.id==='modalBg')closeModal();});
+load();renderChips();render();
+syncFromCloud(); // pull latest from cloud on open
+</script>
+</body>
+</html>
